@@ -15,6 +15,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.work.*
 import com.example.lab_week_08.worker.FirstWorker
 import com.example.lab_week_08.worker.SecondWorker
+import com.example.lab_week_08.worker.ThirdWorker
 
 class MainActivity : AppCompatActivity() {
 
@@ -31,19 +32,23 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
+        // ==== PERMISSION UNTUK ANDROID 13+ ====
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 100)
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
             }
         }
 
+        // ==== KONSTRUKSI CONSTRAINT WORKER ====
         val networkConstraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
         val id = "001"
 
+        // ==== MEMBUAT WORKER PERTAMA DAN KEDUA ====
         val firstRequest = OneTimeWorkRequest.Builder(FirstWorker::class.java)
             .setConstraints(networkConstraints)
             .setInputData(getIdInputData(FirstWorker.INPUT_DATA_ID, id))
@@ -54,8 +59,14 @@ class MainActivity : AppCompatActivity() {
             .setInputData(getIdInputData(SecondWorker.INPUT_DATA_ID, id))
             .build()
 
-        workManager.beginWith(firstRequest).then(secondRequest).enqueue()
+        // ==== EKSEKUSI BERURUTAN ====
+        // 1️⃣ FirstWorker → 2️⃣ SecondWorker
+        workManager.beginWith(firstRequest)
+            .then(secondRequest)
+            .enqueue()
 
+        // ==== OBSERVE WORKER ====
+        // 1️⃣ FirstWorker selesai
         workManager.getWorkInfoByIdLiveData(firstRequest.id)
             .observe(this) { info ->
                 if (info.state.isFinished) {
@@ -63,6 +74,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+        // 2️⃣ SecondWorker selesai → Jalankan NotificationService
         workManager.getWorkInfoByIdLiveData(secondRequest.id)
             .observe(this) { info ->
                 if (info.state.isFinished) {
@@ -70,8 +82,30 @@ class MainActivity : AppCompatActivity() {
                     launchNotificationService()
                 }
             }
+
+        // 3️⃣ Setelah NotificationService selesai → Jalankan ThirdWorker
+        NotificationService.trackingCompletion.observe(this) { idValue ->
+            showResult("Process for Notification Channel ID $idValue is done!")
+
+            val thirdRequest = OneTimeWorkRequest.Builder(ThirdWorker::class.java)
+                .setConstraints(networkConstraints)
+                .setInputData(getIdInputData(ThirdWorker.INPUT_DATA_ID, id))
+                .build()
+
+            workManager.enqueue(thirdRequest)
+
+            // 4️⃣ ThirdWorker selesai → Jalankan SecondNotificationService
+            workManager.getWorkInfoByIdLiveData(thirdRequest.id)
+                .observe(this) { info ->
+                    if (info.state.isFinished) {
+                        showResult("Third process is done")
+                        launchSecondNotificationService()
+                    }
+                }
+        }
     }
 
+    // ==== UTILITAS ====
     private fun getIdInputData(idKey: String, idValue: String) =
         Data.Builder().putString(idKey, idValue).build()
 
@@ -79,11 +113,8 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    // ==== SERVICE NOTIFIKASI PERTAMA ====
     private fun launchNotificationService() {
-        NotificationService.trackingCompletion.observe(this) { id ->
-            showResult("Process for Notification Channel ID $id is done!")
-        }
-
         Handler(mainLooper).postDelayed({
             val serviceIntent = Intent(this, NotificationService::class.java).apply {
                 putExtra(NotificationService.EXTRA_ID, "001")
@@ -92,4 +123,18 @@ class MainActivity : AppCompatActivity() {
         }, 500)
     }
 
+    // ==== SERVICE NOTIFIKASI KEDUA ====
+    private fun launchSecondNotificationService() {
+        SecondNotificationService.trackingCompletion.observe(this) { id ->
+            showResult("Process for Notification Channel ID $id is done!")
+        }
+
+        // 🔹 Delay sedikit agar tidak overlap dengan ThirdWorker
+        Handler(mainLooper).postDelayed({
+            val serviceIntent = Intent(this, SecondNotificationService::class.java).apply {
+                putExtra(SecondNotificationService.EXTRA_ID, "002")
+            }
+            ContextCompat.startForegroundService(this, serviceIntent)
+        }, 2000)
+    }
 }

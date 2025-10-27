@@ -2,14 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 🔹 Izin untuk menjalankan foreground service -->
+    <!-- 🔹 Permissions -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- 🔹 Izin untuk menampilkan notifikasi -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 🔹 (Opsional) Izin tambahan untuk Android 14+ jika service dianggap "khusus" -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- 🔹 Izin tambahan untuk service tipe sinkronisasi data -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:allowBackup="true"
@@ -22,13 +19,19 @@
         android:theme="@style/Theme.LAB_WEEK_08"
         tools:targetApi="31">
 
-        <!-- 🔹 Deklarasi service foreground -->
+        <!-- 🔹 NotificationService (pertama) -->
         <service
             android:name=".NotificationService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- 🔹 Activity utama aplikasi -->
+        <!-- 🔹 SecondNotificationService (kedua) -->
+        <service
+            android:name=".SecondNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 🔹 Main Activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -39,5 +42,4 @@
         </activity>
 
     </application>
-
 </manifest>
