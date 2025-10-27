@@ -11,18 +11,17 @@ class SecondWorker(
 ) : Worker(context, workerParams) {
 
     override fun doWork(): Result {
-        // Get the input parameter
+        // Get input data
         val id = inputData.getString(INPUT_DATA_ID)
 
-        // Simulate a 3-second background process
+        // Simulate background process
         Thread.sleep(3000L)
 
-        // Build the output data
+        // Build output data
         val outputData = Data.Builder()
             .putString(OUTPUT_DATA_ID, id)
             .build()
 
-        // Return the result
         return Result.success(outputData)
     }
 
